@@ -175,25 +175,25 @@ private func fgResolveModeDomain(label: String, speedKmh: Double, hasGear: Bool)
             primary: rgba(54.0, 246.0, 172.0), secondary: rgba(54.0, 228.0, 242.0),
             wingBaseSpread: 0.34
         )
-    } else if key == "D" || key == "2" {
+    } else if key == "D" || key == "C" || key == "2" {
         return FreedomModeDomain(
             key: key, code: "OS-02", englishTag: "FREEDOM", chineseTag: "自由巡航",
             primary: rgba(68.0, 212.0, 255.0), secondary: rgba(52.0, 144.0, 255.0),
             wingBaseSpread: 0.52
         )
-    } else if key == "S" || key == "3" {
+    } else if key == "S" || key == "F" || key == "3" {
         return FreedomModeDomain(
             key: key, code: "OS-03", englishTag: "HiMAT", chineseTag: "高机动",
             primary: rgba(255.0, 82.0, 118.0), secondary: rgba(255.0, 206.0, 68.0),
             wingBaseSpread: 0.80
         )
-    } else if key == "4" || key == "X1" {
+    } else if key == "4" || key == "X1" || key == "x1" {
         return FreedomModeDomain(
             key: key, code: "OS-04", englishTag: "MULTI LOCK", chineseTag: "多重锁定",
             primary: rgba(182.0, 112.0, 255.0), secondary: rgba(58.0, 232.0, 255.0),
             wingBaseSpread: 0.90
         )
-    } else if key == "X2" {
+    } else if key == "X2" || key == "x2" {
         return FreedomModeDomain(
             key: key, code: "OS-05", englishTag: "FULL BURST", chineseTag: "全弹发射",
             primary: rgba(255.0, 208.0, 72.0), secondary: rgba(255.0, 64.0, 132.0),
@@ -2759,41 +2759,46 @@ public func drawFreedomNitroEffect(
             locations: [0.0, 1.0]
         )
 
-        let speedInt = iClamp(roundInt(dMax(0.0, ctx.s.speedKmh)), 0, 999)
-        let speedSz = dClamp(dMin(h * 0.28, w * 0.18), mSp(m, 60.0), mSp(m, 132.0))
-        fgDrawMechaSpeedDigits(
-            canvas: canvas, speed: speedInt, x: cx, y: speedY, size: speedSz, color: pal.armorWhite,
-            glow: withAlpha(isFiring ? pal.wingMagenta : pal.plasmaCyan, 0.82 * voidAlpha),
-            gradient: [pal.armorWhite, lightenColor(isFiring ? pal.plasmaCyan : pal.opticMint, 0.42), pal.armorWhite],
-            centered: true, kern: -1.0
-        )
-
-        let subY = speedY + speedSz * 0.44 + mHy(m, 10.0)
-        canvas.drawText(
-            text: "KM/H  ·  FULL BURST",
-            x: cx, y: subY,
-            size: mSp(m, 13.4), weight: DashFontWeight.heavy,
-            color: withAlpha(pal.plasmaCyan, 0.95 * voidAlpha),
-            align: DashTextAlign.center, kern: 1.5
-        )
-
-        if let watts = ctx.s.vehiclePowerWatts {
-            let pwrY = subY + mHy(m, 20.0)
-            canvas.drawText(
-                text: "\(fmt1(watts / 1000.0)) kW  (\(roundInt(watts)) W)",
-                x: cx, y: pwrY,
-                size: mSp(m, 14.8), weight: DashFontWeight.heavy,
-                color: withAlpha(pal.vfinGold, 0.96 * voidAlpha),
-                align: DashTextAlign.center, monoDigits: true,
-                glowColor: withAlpha(pal.vfinGold, 0.35 * voidAlpha)
+        // Hand the readouts back before the normal instrument shows through the cockpit.
+        let consoleAlpha = smoothstep(dClamp((tMix - 0.64) / 0.22, 0.0, 1.0))
+        if consoleAlpha > 0.008 {
+            let speedInt = iClamp(roundInt(dMax(0.0, ctx.s.speedKmh)), 0, 999)
+            let speedSz = dClamp(dMin(h * 0.28, w * 0.18), mSp(m, 60.0), mSp(m, 132.0))
+            let speedWhite = withAlpha(pal.armorWhite, consoleAlpha)
+            let speedTint = withAlpha(lightenColor(isFiring ? pal.plasmaCyan : pal.opticMint, 0.42), consoleAlpha)
+            fgDrawMechaSpeedDigits(
+                canvas: canvas, speed: speedInt, x: cx, y: speedY, size: speedSz, color: speedWhite,
+                glow: withAlpha(isFiring ? pal.wingMagenta : pal.plasmaCyan, 0.82 * consoleAlpha),
+                gradient: [speedWhite, speedTint, speedWhite], centered: true, kern: -1.0
             )
-        }
 
-        if hasNitroTankWidget(s: ctx.s) {
-            let gW = dClamp(w * 0.34, mWx(m, 164.0), mWx(m, 300.0))
-            let gRect = DashRect(x: cx - gW * 0.5, y: h - mHy(m, 24.0), width: gW, height: mHy(m, 13.0))
-            let nPal = fgToDashPalette(pal, accent: isFiring ? pal.wingMagenta : primaryBeam)
-            drawNitroGaugeWidget(canvas: canvas, rect: gRect, m: m, pal: nPal, s: ctx.s, showLabel: true)
+            let subY = speedY + speedSz * 0.44 + mHy(m, 10.0)
+            canvas.drawText(
+                text: "KM/H  ·  FULL BURST",
+                x: cx, y: subY,
+                size: mSp(m, 13.4), weight: DashFontWeight.heavy,
+                color: withAlpha(pal.plasmaCyan, 0.95 * consoleAlpha),
+                align: DashTextAlign.center, kern: 1.5
+            )
+
+            if let watts = ctx.s.vehiclePowerWatts {
+                let pwrY = subY + mHy(m, 20.0)
+                canvas.drawText(
+                    text: "\(fmt1(watts / 1000.0)) kW  (\(roundInt(watts)) W)",
+                    x: cx, y: pwrY,
+                    size: mSp(m, 14.8), weight: DashFontWeight.heavy,
+                    color: withAlpha(pal.vfinGold, 0.96 * consoleAlpha),
+                    align: DashTextAlign.center, monoDigits: true,
+                    glowColor: withAlpha(pal.vfinGold, 0.35 * consoleAlpha)
+                )
+            }
+
+            if hasNitroTankWidget(s: ctx.s) {
+                let gW = dClamp(w * 0.34, mWx(m, 164.0), mWx(m, 300.0))
+                let gRect = DashRect(x: cx - gW * 0.5, y: h - mHy(m, 24.0), width: gW, height: mHy(m, 13.0))
+                let nPal = fgToDashPalette(pal, accent: isFiring ? pal.wingMagenta : primaryBeam)
+                drawNitroGaugeWidget(canvas: canvas, rect: gRect, m: m, pal: nPal, s: ctx.s, showLabel: true)
+            }
         }
     }
 
